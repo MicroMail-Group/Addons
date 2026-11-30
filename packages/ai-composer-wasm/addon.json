@@ -1,9 +1,9 @@
 {
   "id": "official.ai-composer",
-  "name": "Smart Email Composer (Local Transformers & WASM)",
-  "version": "1.0.9",
+  "name": "Smart Email Composer (Free Public AI & WASM)",
+  "version": "1.1.0",
   "runtime": "frontend",
-  "description": "Compose and polish emails using client-side Transformers.js neural models and lightweight WASM running 100% in your browser.",
+  "description": "Compose and polish emails using free public AI models (PowerBrain gpt-5, OpenCode deepseek-v4-flash-free, FX zai/glm-5.2, aitopia gpt-4o-mini) with instant local WASM fallback.",
   "permissions": [
     "ui:compose_actions",
     "compose:insert_text"
@@ -17,24 +17,17 @@
   },
   "config_schema": [
     {
-      "key": "model",
+      "key": "provider",
       "type": "select",
       "options": [
-        "Qwen 2.5 (0.5B - Recommended, Smarter)",
-        "SmolLM2 (135M - Ultra Lightweight)"
+        "PowerBrain (gpt-5 - Default, Free)",
+        "OpenCode (deepseek-v4-flash-free - Free)",
+        "FX (zai/glm-5.2 - Free)",
+        "aitopia (gpt-4o-mini - Free)",
+        "Fast Local WASM (Offline)"
       ],
-      "default": "Qwen 2.5 (0.5B - Recommended, Smarter)",
-      "label": "Neural Model"
-    },
-    {
-      "key": "engine",
-      "type": "select",
-      "options": [
-        "Transformers.js (Neural SLM)",
-        "Fast Local WASM"
-      ],
-      "default": "Transformers.js (Neural SLM)",
-      "label": "Inference Engine"
+      "default": "PowerBrain (gpt-5 - Default, Free)",
+      "label": "Default AI Provider / Model"
     },
     {
       "key": "default_tone",

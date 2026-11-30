@@ -5,7 +5,7 @@ export default {
     let wasmInstance = null;
     let wasmMemory = null;
 
-    // 1. Local WASM Module Loader (Fast / Offline)
+    // 1. Local WASM Module Loader (Instant Offline Fallback)
     async function loadWasm() {
       if (wasmInstance) return wasmInstance;
       try {
@@ -23,62 +23,44 @@ export default {
       }
     }
 
-    // Preload WASM
+    // Preload WASM fallback
     loadWasm();
 
-    // 2. Background Web Worker Inference Engine (Runs off the main UI thread)
-    let workerInstance = null;
+    const PROVIDER_OPTIONS = [
+      {
+        value: "powerbrain",
+        model: "gpt-5",
+        label: "PowerBrain — gpt-5 (Default, Free & Fast)",
+      },
+      {
+        value: "opencode",
+        model: "deepseek-v4-flash-free",
+        label: "OpenCode — deepseek-v4-flash-free (Free)",
+      },
+      {
+        value: "fx",
+        model: "zai/glm-5.2",
+        label: "FX — zai/glm-5.2 (Free)",
+      },
+      {
+        value: "aitopia",
+        model: "gpt-4o-mini",
+        label: "aitopia — gpt-4o-mini (Free)",
+      },
+      {
+        value: "wasm",
+        model: "local-wasm",
+        label: "Fast Local WASM (Offline Fallback)",
+      },
+    ];
 
-    function getWorker() {
-      if (workerInstance) return workerInstance;
-      try {
-        const workerUrl = sdk.assetUrl("worker.js");
-        workerInstance = new Worker(workerUrl, { type: "module" });
-        return workerInstance;
-      } catch (err) {
-        console.warn("[Smart Composer] Failed to initialize Web Worker:", err);
-        return null;
-      }
-    }
-
-    function generateWithWorker(modelId, messages, options, onProgress) {
-      return new Promise((resolve, reject) => {
-        const worker = getWorker();
-        if (!worker) {
-          return reject(new Error("Web Worker unavailable"));
-        }
-
-        const handleMessage = (e) => {
-          const { type, progress, text, error } = e.data;
-          if (type === "progress") {
-            if (typeof onProgress === "function") onProgress(progress);
-          } else if (type === "ready") {
-            worker.postMessage({
-              type: "generate",
-              data: {
-                messages,
-                maxTokens: options.maxTokens,
-                temperature: options.temperature,
-                topP: options.topP,
-                repetitionPenalty: options.repetitionPenalty,
-              },
-            });
-          } else if (type === "done") {
-            worker.removeEventListener("message", handleMessage);
-            resolve(text);
-          } else if (type === "error") {
-            worker.removeEventListener("message", handleMessage);
-            reject(new Error(error));
-          }
-        };
-
-        worker.addEventListener("message", handleMessage);
-
-        worker.postMessage({
-          type: "init",
-          data: { modelId },
-        });
-      });
+    function resolveConfiguredProvider(raw) {
+      const s = (raw || "").toLowerCase();
+      if (s.includes("opencode") || s.includes("deepseek")) return "opencode";
+      if (s.includes("fx") || s.includes("glm")) return "fx";
+      if (s.includes("aitopia") || s.includes("4o-mini")) return "aitopia";
+      if (s.includes("wasm") || s.includes("offline")) return "wasm";
+      return "powerbrain";
     }
 
     const TONE_MAP = {
@@ -96,7 +78,7 @@ export default {
       Detailed: 2,
     };
 
-    // Fast Local WASM Generation
+    // Fast Local WASM Generation (Offline fallback)
     async function generateWithWasm(prompt, toneName, lengthName) {
       const toneCode = TONE_MAP[toneName] ?? 0;
       const lengthCode = LENGTH_MAP[lengthName] ?? 0;
@@ -135,7 +117,6 @@ export default {
         }
       }
 
-      // Pure JS fallback
       return fallbackSynthesis(prompt, toneCode, lengthCode);
     }
 
@@ -145,7 +126,6 @@ export default {
       const isFriendly = toneCode === 1 || toneCode === 5;
       const isConcise = lengthCode === 1 || toneCode === 2;
 
-      // Detect compliment / gratitude response (e.g. "you did great", "thank you", "good job")
       if (
         pLower.includes("great") ||
         pLower.includes("good job") ||
@@ -164,7 +144,6 @@ export default {
           : "Hello,\n\nThank you for reaching out and sharing the positive feedback. I appreciate your support.\n\nBest regards,";
       }
 
-      // Detect meeting intent
       if (pLower.includes("meet") || pLower.includes("sync") || pLower.includes("schedule") || pLower.includes("call")) {
         if (isConcise) {
           return isFriendly
@@ -173,7 +152,6 @@ export default {
         }
       }
 
-      // General concise: 1-2 direct sentences without forced corporate wrapping
       if (isConcise) {
         return isFriendly
           ? `Just checking in regarding ${p}—let me know your thoughts when you have a moment!`
@@ -208,6 +186,77 @@ export default {
       return `${greeting}\n\nI hope this email finds you well.\n\nI am writing regarding ${p}. I wanted to share this with you and gather your thoughts on how best to proceed.\n\nPlease let me know if you have any questions or if you would like to schedule a quick call.\n\n${signoff}`;
     }
 
+    function buildPromptMessages(prompt, tone, length) {
+      const isConcise = length === "Concise";
+      const replyMatch = prompt.match(
+        /^(?:in\s+)?(?:respond|response|reply|answer)(?:\s+(?:to|back to)(?:\s+this)?)?[:\s]+["'“]?(.+?)["'”]?$/i
+      );
+      const incoming = replyMatch && replyMatch[1].trim()
+        ? replyMatch[1].trim().replace(/^["'“]|["'”]$/g, "").trim()
+        : null;
+
+      const toneDesc = {
+        Professional: "polite and professional",
+        Friendly: "friendly and conversational",
+        Concise: "direct and brief",
+        Urgent: "urgent and time-sensitive",
+        Formal: "formal and respectful",
+        Casual: "casual and relaxed",
+      }[tone] || "natural";
+
+      const lengthDesc = {
+        Concise: "strictly 1 to 2 short sentences",
+        Standard: "2 to 3 concise paragraphs",
+        Detailed: "detailed with clear bulleted action items",
+      }[length] || "2 to 3 concise paragraphs";
+
+      if (incoming) {
+        return [
+          {
+            role: "system",
+            content: isConcise
+              ? "You draft concise email replies. Write strictly 1 or 2 short sentences directly answering what the sender said. Never use placeholder brackets like [Recipient] or [Name]. Output only the email reply body."
+              : "You draft email replies in a natural human voice matching the requested tone and length. Never use placeholder brackets like [Recipient] or [Name]. Output only the email reply body.",
+          },
+          {
+            role: "user",
+            content: `The sender wrote to you:\n"${incoming}"\n\nWrite a ${toneDesc} reply (${lengthDesc}):`,
+          },
+        ];
+      }
+
+      return [
+        {
+          role: "system",
+          content: isConcise
+            ? "You draft concise email messages. Write strictly 1 or 2 short sentences based on the user's request. Never use placeholder brackets like [Recipient] or [Name]. Output only the email body."
+            : "You draft email messages based strictly on the user's request. Write in a natural human voice matching the requested tone and length. Never use placeholder brackets like [Name] or [Recipient]. Output only the email body.",
+        },
+        {
+          role: "user",
+          content: `Write a ${toneDesc} email (${lengthDesc}) for this request:\n${prompt}`,
+        },
+      ];
+    }
+
+    function cleanGeneratedText(text, isConcise) {
+      let generated = (text || "").trim();
+      if (!generated) return "";
+
+      generated = generated
+        .replace(/\[\s*(?:Recipient|Name|Your Name|Sender|Colleague|Insert [^\]]+)\s*\]/gi, "")
+        .replace(/^["'`]+|["'`]+$/g, "")
+        .trim();
+
+      if (isConcise) {
+        const sentences = generated.match(/[^.!?\n]+[.!?\n]*/g) || [generated];
+        if (sentences.length > 2) {
+          generated = sentences.slice(0, 2).join(" ").trim();
+        }
+      }
+      return generated;
+    }
+
     // Modal Manager
     let modalEl = null;
 
@@ -219,6 +268,10 @@ export default {
       overlay.className =
         "fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm transition-opacity";
       overlay.style.display = "none";
+
+      const providerOptsHTML = PROVIDER_OPTIONS.map(
+        (opt) => `<option value="${opt.value}">${opt.label}</option>`
+      ).join("");
 
       overlay.innerHTML = `
         <div class="relative w-full max-w-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-6 flex flex-col gap-4 text-slate-900 dark:text-slate-100 max-h-[92vh] overflow-y-auto">
@@ -234,7 +287,7 @@ export default {
                 <h3 class="text-sm font-bold tracking-tight">Smart Email Composer</h3>
                 <div class="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400" id="smart-engine-badge">
                   <span class="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                  <span>Client-Side Local Model</span>
+                  <span>Free Public AI Models (with Local WASM Fallback)</span>
                 </div>
               </div>
             </div>
@@ -245,7 +298,7 @@ export default {
             </button>
           </div>
 
-          <!-- Quick Starters (Clean Text Pills) -->
+          <!-- Quick Starters -->
           <div>
             <div class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1.5 uppercase tracking-wider">
               Quick Starters
@@ -280,41 +333,41 @@ export default {
             ></textarea>
           </div>
 
-          <!-- Tone & Length Row -->
-          <div class="grid grid-cols-2 gap-3">
+          <!-- Provider, Tone & Length Controls -->
+          <div class="space-y-2.5">
             <div>
-              <label for="smart-tone-select" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-                Tone
+              <label for="smart-provider-select" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+                AI Model / Provider
               </label>
-              <select id="smart-tone-select" class="w-full px-3 py-1.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500">
-                <option value="Professional" selected>Professional (Balanced)</option>
-                <option value="Friendly">Friendly</option>
-                <option value="Concise">Concise</option>
-                <option value="Urgent">Urgent</option>
-                <option value="Formal">Formal</option>
-                <option value="Casual">Casual</option>
+              <select id="smart-provider-select" class="w-full px-3 py-1.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500">
+                ${providerOptsHTML}
               </select>
             </div>
-            <div>
-              <label for="smart-length-select" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-                Length
-              </label>
-              <select id="smart-length-select" class="w-full px-3 py-1.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500">
-                <option value="Standard" selected>Standard (2-3 paragraphs)</option>
-                <option value="Concise">Short (1-2 sentences)</option>
-                <option value="Detailed">Detailed with Action Items</option>
-              </select>
-            </div>
-          </div>
 
-          <!-- Progress / Status bar -->
-          <div id="smart-progress-container" class="space-y-1" style="display: none;">
-            <div class="flex items-center justify-between text-[11px] text-slate-500">
-              <span id="smart-progress-label">Preparing model...</span>
-              <span id="smart-progress-val">0%</span>
-            </div>
-            <div class="w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
-              <div id="smart-progress-bar" class="h-full bg-indigo-600 transition-all duration-150" style="width: 0%;"></div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="smart-tone-select" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+                  Tone
+                </label>
+                <select id="smart-tone-select" class="w-full px-3 py-1.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500">
+                  <option value="Professional" selected>Professional (Balanced)</option>
+                  <option value="Friendly">Friendly</option>
+                  <option value="Concise">Concise</option>
+                  <option value="Urgent">Urgent</option>
+                  <option value="Formal">Formal</option>
+                  <option value="Casual">Casual</option>
+                </select>
+              </div>
+              <div>
+                <label for="smart-length-select" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+                  Length
+                </label>
+                <select id="smart-length-select" class="w-full px-3 py-1.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500">
+                  <option value="Standard" selected>Standard (2-3 paragraphs)</option>
+                  <option value="Concise">Short (1-2 sentences)</option>
+                  <option value="Detailed">Detailed with Action Items</option>
+                </select>
+              </div>
             </div>
           </div>
 
@@ -333,7 +386,7 @@ export default {
           <!-- Generated Draft Output Area -->
           <div id="smart-draft-container" class="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800" style="display: none;">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-semibold text-slate-700 dark:text-slate-300">
+              <span class="text-xs font-semibold text-slate-700 dark:text-slate-300" id="smart-draft-label">
                 Generated Draft
               </span>
               <button
@@ -376,20 +429,21 @@ export default {
       modalEl = overlay;
 
       const promptInput = overlay.querySelector("#smart-prompt-input");
+      const providerSelect = overlay.querySelector("#smart-provider-select");
       const toneSelect = overlay.querySelector("#smart-tone-select");
       const lengthSelect = overlay.querySelector("#smart-length-select");
       const generateBtn = overlay.querySelector("#smart-generate-btn");
       const draftContainer = overlay.querySelector("#smart-draft-container");
+      const draftLabel = overlay.querySelector("#smart-draft-label");
       const draftOutput = overlay.querySelector("#smart-draft-output");
       const copyBtn = overlay.querySelector("#smart-copy-btn");
       const insertBtn = overlay.querySelector("#smart-insert-btn");
       const discardBtn = overlay.querySelector("#smart-discard-btn");
       const closeBtn = overlay.querySelector("#smart-modal-close-btn");
-      const progressContainer = overlay.querySelector("#smart-progress-container");
-      const progressLabel = overlay.querySelector("#smart-progress-label");
-      const progressVal = overlay.querySelector("#smart-progress-val");
-      const progressBar = overlay.querySelector("#smart-progress-bar");
 
+      if (sdk.config?.provider && providerSelect) {
+        providerSelect.value = resolveConfiguredProvider(sdk.config.provider);
+      }
       if (sdk.config?.default_tone && toneSelect) {
         toneSelect.value = sdk.config.default_tone;
       }
@@ -416,7 +470,6 @@ export default {
         }
       });
 
-      // Quick Starter Pills
       const starterBtns = overlay.querySelectorAll("#smart-quick-starters button");
       starterBtns.forEach((b) => {
         b.onclick = () => {
@@ -433,6 +486,11 @@ export default {
           return;
         }
 
+        const provider = providerSelect.value;
+        const selectedOpt = PROVIDER_OPTIONS.find((o) => o.value === provider);
+        const tone = toneSelect.value;
+        const length = lengthSelect.value;
+
         generateBtn.disabled = true;
         generateBtn.classList.add("opacity-60", "cursor-not-allowed");
         generateBtn.innerHTML = `
@@ -440,171 +498,60 @@ export default {
             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
             <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
           </svg>
-          <span>Drafting...</span>
+          <span>Drafting with ${selectedOpt ? selectedOpt.model : "AI"}...</span>
         `;
 
         try {
-          const tone = toneSelect.value;
-          const length = lengthSelect.value;
           let generated = "";
+          let usedLabel = "Local WASM";
 
-          // Attempt neural generation in background worker if configured
-          const useNeural = sdk.config?.engine !== "Fast Local WASM";
-
-          if (useNeural) {
-            const isConcise = length === "Concise";
-
-            // Check if user is asking to reply to an incoming message
-            const replyMatch = prompt.match(
-              /^(?:in\s+)?(?:respond|response|reply|answer)(?:\s+(?:to|back to)(?:\s+this)?)?[:\s]+["'“]?(.+?)["'”]?$/i
-            );
-            const incoming = replyMatch && replyMatch[1].trim()
-              ? replyMatch[1].trim().replace(/^["'“]|["'”]$/g, "").trim()
-              : null;
-
-            const toneDesc = {
-              Professional: "polite and professional",
-              Friendly: "friendly and conversational",
-              Concise: "direct and brief",
-              Urgent: "urgent and time-sensitive",
-              Formal: "formal and respectful",
-              Casual: "casual and relaxed",
-            }[tone] || "natural";
-
-            let messages = [];
-
-            if (incoming) {
-              messages = [
-                {
-                  role: "system",
-                  content: isConcise
-                    ? "You draft concise email replies. Write strictly 1 or 2 short sentences directly answering what the sender said. Never use placeholder brackets like [Recipient] or [Name]. Never invent fictional topics or achievements. Output only the reply text."
-                    : "You draft email replies. Write in a natural human voice matching the requested tone. Never use placeholder brackets like [Recipient] or [Name]. Output only the reply text.",
-                },
-                {
-                  role: "user",
-                  content:
-                    'The sender wrote to you:\n"Thanks for sending over the report so quickly."\n\nWrite a short friendly reply back to them:',
-                },
-                {
-                  role: "assistant",
-                  content:
-                    "Happy to help! Let me know if you need any additional information on it.",
-                },
-                {
-                  role: "user",
-                  content: `The sender wrote to you:\n"${incoming}"\n\nWrite a ${isConcise ? "short 1 to 2 sentence " : ""}${toneDesc} reply back to them:`,
-                },
-              ];
-            } else {
-              messages = [
-                {
-                  role: "system",
-                  content: isConcise
-                    ? "You draft concise email messages. Write strictly 1 or 2 short sentences based on the user's task. Never use placeholder brackets like [Recipient] or [Name]. Never invent fictional topics or achievements. Output only the email text."
-                    : "You draft email messages based strictly on the user's task. Write in a natural human voice matching the requested tone. Never use placeholder brackets like [Name] or [Recipient]. Avoid generic corporate jargon. Output only the email text.",
-                },
-                {
-                  role: "user",
-                  content:
-                    "Task: ask Sarah for the latest project budget\n\nWrite a short friendly email message:",
-                },
-                {
-                  role: "assistant",
-                  content:
-                    "Hi Sarah, do you have a moment to share the latest project budget when you get a chance? Thanks!",
-                },
-                {
-                  role: "user",
-                  content: `Task: ${prompt}\n\nWrite a ${isConcise ? "short 1 to 2 sentence " : ""}${toneDesc} email message:`,
-                },
-              ];
-            }
-
-            const tokenLimits = {
-              Concise: 50,
-              Standard: 180,
-              Detailed: 400,
-            };
-            const maxTokens = tokenLimits[length] || 180;
-
-            const modelId = sdk.config?.model?.includes("SmolLM2")
-              ? "HuggingFaceTB/SmolLM2-135M-Instruct"
-              : "onnx-community/Qwen2.5-0.5B-Instruct";
-
-            progressContainer.style.display = "block";
-            progressLabel.textContent = "Running in background thread...";
+          if (provider !== "wasm") {
+            const messages = buildPromptMessages(prompt, tone, length);
+            const maxTokens = { Concise: 120, Standard: 350, Detailed: 700 }[length] || 350;
 
             try {
-              generated = await generateWithWorker(
-                modelId,
-                messages,
-                {
-                  maxTokens,
-                  temperature: 0.5,
-                  topP: 0.9,
-                  repetitionPenalty: 1.35,
-                },
-                (pct) => {
-                  progressLabel.textContent = "Caching local model in browser...";
-                  progressVal.textContent = `${pct}%`;
-                  progressBar.style.width = `${pct}%`;
-                }
-              );
-            } catch (workerErr) {
-              console.warn("[Smart Composer] Worker generation failed, using local WASM:", workerErr);
-            } finally {
-              progressContainer.style.display = "none";
-            }
+              const resp = await fetch("/api/ai/generate", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  provider,
+                  model: selectedOpt?.model || "",
+                  messages,
+                  max_tokens: maxTokens,
+                }),
+              });
 
-            // Post-processing: deduplication, clean placeholders, clean quotes, and enforce sentence limits
-            if (generated) {
-              generated = generated.replace(/\[\s*(?:Recipient|Name|Your Name|Sender|Colleague|Insert [^\]]+)\s*\]/gi, "").trim();
-              generated = generated.replace(/^(?:Hi|Hello|Dear|Hey)\s*,\s*/i, "").trim();
-              generated = generated.replace(/^["'`\s]+|["'`\s]+$/g, "").trim();
-
-              const rawSentences = generated.match(/[^.!?\n]+[.!?\n]*|\S+$/g) || [generated];
-              const seen = new Set();
-              const deduped = [];
-              for (const raw of rawSentences) {
-                const s = raw.trim();
-                if (!s) continue;
-                const normalized = s.toLowerCase().replace(/[^a-z0-9]/g, "");
-                if (normalized.length > 5 && seen.has(normalized)) {
-                  break; // Repetition loop detected, cut off right here
+              if (resp.ok) {
+                const data = await resp.json();
+                if (data && data.text) {
+                  generated = cleanGeneratedText(data.text, length === "Concise");
+                  usedLabel = `${data.provider} (${data.model})`;
                 }
-                seen.add(normalized);
-                deduped.push(s);
+              } else {
+                console.warn("[Smart Composer] Public AI API error:", resp.status);
               }
-              generated = deduped.join(" ");
-
-              // Firm enforcement of length constraint for Concise (at most 2 sentences)
-              if (isConcise) {
-                const sentences = generated.match(/[^.!?\n]+[.!?\n]*/g) || [generated];
-                if (sentences.length > 2) {
-                  generated = sentences.slice(0, 2).join(" ").trim();
-                }
-              }
+            } catch (apiErr) {
+              console.warn("[Smart Composer] Public AI fetch failed, falling back to WASM:", apiErr);
             }
           }
 
-          // If neural generation was skipped or returned empty, use the fast local WASM engine
           if (!generated) {
             generated = await generateWithWasm(prompt, tone, length);
+            usedLabel = "Local WASM Fallback";
           }
 
+          draftLabel.textContent = `Generated Draft · ${usedLabel}`;
           draftOutput.value = generated.trim();
           draftContainer.style.display = "block";
           draftOutput.focus();
           draftContainer.scrollIntoView({ behavior: "smooth" });
         } catch (err) {
           console.error("[Smart Composer] Generation failed:", err);
-          // Fallback to local WASM
-          const fallback = await generateWithWasm(prompt, toneSelect.value, lengthSelect.value);
+          const fallback = await generateWithWasm(prompt, tone, length);
+          draftLabel.textContent = "Generated Draft · Local WASM Fallback";
           draftOutput.value = fallback.trim();
           draftContainer.style.display = "block";
         } finally {
-          progressContainer.style.display = "none";
           generateBtn.disabled = false;
           generateBtn.classList.remove("opacity-60", "cursor-not-allowed");
           generateBtn.innerHTML = `
@@ -625,7 +572,6 @@ export default {
         }
       });
 
-      // Copy Button
       copyBtn.onclick = async () => {
         if (draftOutput.value) {
           await navigator.clipboard.writeText(draftOutput.value);
@@ -637,7 +583,6 @@ export default {
         }
       };
 
-      // Insert Button
       insertBtn.onclick = () => {
         const text = draftOutput.value.trim();
         if (text) {
@@ -681,7 +626,7 @@ export default {
         };
 
         container.appendChild(btn);
-      }
+      },
     });
   },
 };
