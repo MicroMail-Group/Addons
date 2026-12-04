@@ -1,0 +1,35 @@
+{
+  "id": "official.tracker-cleaner",
+  "name": "Tracker & UTM Link Cleaner",
+  "version": "1.0.0",
+  "runtime": "frontend",
+  "description": "Automatically blocks hidden 1x1 tracking pixels and strips UTM/click-tracking parameters from links in incoming emails with zero toolbar clutter.",
+  "permissions": [
+    "ui:message_banner"
+  ],
+  "frontend": {
+    "entry": "ui/index.js",
+    "slots": [],
+    "requires_coop_coep": false
+  },
+  "config_schema": [
+    {
+      "key": "strip_pixels",
+      "type": "boolean",
+      "default": true,
+      "label": "Block Tracking Pixels (1x1 & Known Trackers)"
+    },
+    {
+      "key": "strip_utm_links",
+      "type": "boolean",
+      "default": true,
+      "label": "Strip UTM & Click-Tracking Parameters from Links"
+    },
+    {
+      "key": "show_banner",
+      "type": "boolean",
+      "default": true,
+      "label": "Show Privacy Summary Banner When Trackers Are Blocked"
+    }
+  ]
+}

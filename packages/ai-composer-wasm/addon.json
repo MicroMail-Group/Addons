@@ -3,7 +3,7 @@
   "name": "Smart Email Composer (Free Public AI & WASM)",
   "version": "1.1.0",
   "runtime": "frontend",
-  "description": "Compose and polish emails using free public AI models (PowerBrain gpt-5, OpenCode deepseek-v4-flash-free, FX zai/glm-5.2, aitopia gpt-4o-mini) with instant local WASM fallback.",
+  "description": "Compose, polish grammar, and translate emails using free public AI models (PowerBrain gpt-5, OpenCode deepseek-v4-flash-free, FX zai/glm-5.2, aitopia gpt-4o-mini) with instant local WASM fallback.",
   "permissions": [
     "ui:compose_actions",
     "compose:insert_text"

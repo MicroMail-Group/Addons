@@ -1,9 +1,9 @@
 {
   "id": "official.antivirus",
-  "name": "WASM Anti-Virus & Threat Scanner",
-  "version": "1.0.4",
+  "name": "WASM Anti-Virus & Attachment Policy Gatekeeper",
+  "version": "1.1.0",
   "runtime": "backend",
-  "description": "Scans attachments and email contents for malware signatures, dangerous executable payloads, and EICAR threats.",
+  "description": "Scans attachments against the community MalwareBazaar SHA-256 database, enforces attachment size/extension policies, and blocks EICAR and double-extension payloads.",
   "permissions": [
     "hook:on_inbound_pre_store",
     "fs:read_attachment"
@@ -20,7 +20,25 @@
       "key": "block_executables",
       "type": "boolean",
       "default": true,
-      "label": "Block Executable Attachments (.exe, .bat, .scr, .vbs)"
+      "label": "Block Executable & Script Attachments (.exe, .bat, .scr, .vbs, .ps1)"
+    },
+    {
+      "key": "block_macros",
+      "type": "boolean",
+      "default": true,
+      "label": "Block Macro-Enabled Office Documents (.docm, .xlsm, .pptm)"
+    },
+    {
+      "key": "max_attachment_mb",
+      "type": "number",
+      "default": 25,
+      "label": "Max Allowed Single Attachment Size (MB, 0 = unlimited)"
+    },
+    {
+      "key": "custom_blocked_extensions",
+      "type": "text",
+      "default": "",
+      "label": "Extra Blocked Extensions (comma-separated, e.g. .zip,.rar)"
     },
     {
       "key": "action_on_threat",
@@ -30,7 +48,7 @@
         "spam"
       ],
       "default": "reject",
-      "label": "Action on Threat Detected"
+      "label": "Action on Threat / Policy Violation"
     }
   ]
 }

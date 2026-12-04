@@ -1,0 +1,38 @@
+{
+  "id": "official.ai-reader-assist",
+  "name": "AI Email Summarizer, Action Extractor & Translator",
+  "version": "1.0.0",
+  "runtime": "frontend",
+  "description": "Adds a compact AI Assist menu to summarize long emails, extract action items, and translate messages in one click without crowding desktop or mobile layouts.",
+  "permissions": [
+    "ui:message_header_action",
+    "ui:message_banner"
+  ],
+  "frontend": {
+    "entry": "ui/index.js",
+    "slots": [
+      "message_header_action"
+    ],
+    "requires_coop_coep": false
+  },
+  "config_schema": [
+    {
+      "key": "default_translate_lang",
+      "type": "select",
+      "options": [
+        "English",
+        "Spanish",
+        "French",
+        "German",
+        "Portuguese",
+        "Italian",
+        "Japanese",
+        "Chinese (Simplified)",
+        "Korean",
+        "Arabic"
+      ],
+      "default": "English",
+      "label": "Default Translation Language"
+    }
+  ]
+}
