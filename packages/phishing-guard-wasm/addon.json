@@ -1,0 +1,31 @@
+{
+  "id": "official.phishing-guard",
+  "name": "Phishing & Spoof Guard",
+  "version": "1.0.0",
+  "runtime": "backend",
+  "description": "Combines community threat feeds (OpenPhish, URLhaus, Phishing.Database) with local spoofing, punycode, link-mismatch, and dangerous-attachment heuristics.",
+  "permissions": [
+    "hook:on_inbound_pre_store"
+  ],
+  "backend": {
+    "wasm": "backend.wasm",
+    "hooks": [
+      "on_inbound_pre_store"
+    ],
+    "timeout_ms": 1500
+  },
+  "config_schema": [
+    {
+      "key": "quarantine_threshold",
+      "type": "number",
+      "default": 0.75,
+      "label": "Phishing Quarantine Threshold"
+    },
+    {
+      "key": "check_threat_intel",
+      "type": "boolean",
+      "default": true,
+      "label": "Use Community Threat Feeds (OpenPhish / URLhaus / Phishing.Database)"
+    }
+  ]
+}
