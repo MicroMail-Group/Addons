@@ -14,7 +14,7 @@ export default {
       </svg>
     `;
 
-    // 1. Voice Search in Search Bar (Slot: search_bar_action)
+    // Voice Search in Search Bar (Slot: search_bar_action)
     sdk.registerSlot("search_bar_action", {
       render(container) {
         container.innerHTML = "";
@@ -128,7 +128,7 @@ export default {
       }
     });
 
-    // 2. Voice Dictation in Email Composer (Slot: compose_actions next to Emoji)
+    // Voice Dictation in Email Composer (Slot: compose_actions next to Emoji)
     sdk.registerSlot("compose_actions", {
       render(container) {
         container.innerHTML = "";

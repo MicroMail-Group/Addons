@@ -52,13 +52,13 @@ fn synthesize_email(prompt: &str, tone_code: u32, length_code: u32) -> String {
     let p_lower = prompt.to_lowercase();
     let trimmed = prompt.trim();
 
-    // 1. Determine Addressee
+    // Determine Addressee
     let addressee = extract_addressee(&p_lower);
 
-    // 2. Determine Intent
+    // Determine Intent
     let intent = detect_intent(&p_lower);
 
-    // 3. Greeting based on tone & addressee
+    // Greeting based on tone & addressee
     let greeting = match (tone_code, &addressee) {
         (4, Some(name)) => format!("Dear {},", capitalize(name)), // Formal
         (4, None) => "Dear Team,".to_string(),
@@ -68,7 +68,7 @@ fn synthesize_email(prompt: &str, tone_code: u32, length_code: u32) -> String {
         (_, None) => "Hello,".to_string(),
     };
 
-    // 4. Extract specific times/dates or topics mentioned
+    // Extract specific times/dates or topics mentioned
     let time_mention = extract_time_mention(trimmed);
 
     // If Concise mode (length_code == 1 or tone_code == 2), return strictly 1-2 sentences without forced corporate wrapping
@@ -76,7 +76,7 @@ fn synthesize_email(prompt: &str, tone_code: u32, length_code: u32) -> String {
         return generate_concise(&p_lower, trimmed, intent, time_mention.as_deref());
     }
 
-    // 5. Build body paragraphs
+    // Build body paragraphs
     let mut body = String::new();
     body.push_str(&greeting);
     body.push_str("\n\n");
@@ -96,7 +96,7 @@ fn synthesize_email(prompt: &str, tone_code: u32, length_code: u32) -> String {
         }
     }
 
-    // 6. Signoff based on tone
+    // Signoff based on tone
     let signoff = match tone_code {
         1 => "Warmly,",            // Friendly
         2 => "Thanks,",            // Concise

@@ -39,13 +39,13 @@ fn scan_email_for_threats(email: InboundEmail, config: AntivirusConfig) -> HookO
     let mut threat_detected = false;
     let mut threat_tags = Vec::new();
 
-    // 1. Scan for EICAR anti-virus test file signature in email body
+    // Scan for EICAR anti-virus test file signature in email body
     if email.body_text.contains(EICAR_SIGNATURE) {
         threat_detected = true;
         threat_tags.push("virus-detected:EICAR-Test-Signature".to_string());
     }
 
-    // 2. Scan attachments for dangerous extensions & evasion techniques
+    // Scan attachments for dangerous extensions & evasion techniques
     for att in &email.attachments {
         let name_lower = att.filename.to_lowercase();
 
@@ -74,7 +74,7 @@ fn scan_email_for_threats(email: InboundEmail, config: AntivirusConfig) -> HookO
         }
     }
 
-    // 3. Output decision
+    // Output decision
     if threat_detected {
         if config.action_on_threat == "reject" {
             // Hard reject with SMTP 550 error

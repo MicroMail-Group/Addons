@@ -5,7 +5,7 @@ export default {
     let wasmInstance = null;
     let wasmMemory = null;
 
-    // 1. Local WASM Module Loader (Instant Offline Fallback)
+    // Local WASM Module Loader (Instant Offline Fallback)
     async function loadWasm() {
       if (wasmInstance) return wasmInstance;
       try {

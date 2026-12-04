@@ -42,7 +42,7 @@ func main() {
 	score := 0.0
 	tags := []string{}
 
-	// 1. Check Authentication-Results header
+	// Check Authentication-Results header
 	authHeader := input.Email.Headers["Authentication-Results"]
 	if strings.Contains(authHeader, "dkim=pass") {
 		tags = append(tags, "dkim-pass")
@@ -52,7 +52,7 @@ func main() {
 		tags = append(tags, "dkim-fail")
 	}
 
-	// 2. Keyword heuristics
+	// Keyword heuristics
 	content := strings.ToLower(input.Email.Subject + " " + input.Email.BodyText)
 	spamKeywords := []string{
 		"viagra", "cryptocurrency investment", "wire transfer immediately",

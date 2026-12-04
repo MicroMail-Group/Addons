@@ -15,7 +15,7 @@ fn evaluate_email(email: InboundEmail, config: SpamConfig) -> HookOutput {
     let mut score = 0.0;
     let mut tags = Vec::new();
 
-    // 1. Check DKIM authentication result injected by MicroMail
+    // Check DKIM authentication result injected by MicroMail
     if let Some(auth_results) = email.headers.get("Authentication-Results") {
         if auth_results.contains("dkim=pass") {
             tags.push("verified-sender".to_string());
@@ -26,7 +26,7 @@ fn evaluate_email(email: InboundEmail, config: SpamConfig) -> HookOutput {
         }
     }
 
-    // 2. Keyword heuristic checks
+    // Keyword heuristic checks
     let content = format!("{} {}", email.subject, email.body_text).to_lowercase();
     let spam_phrases = [
         "cryptocurrency investment",
@@ -43,7 +43,7 @@ fn evaluate_email(email: InboundEmail, config: SpamConfig) -> HookOutput {
         }
     }
 
-    // 3. Decide action based on user-configured threshold
+    // Decide action based on user-configured threshold
     if score >= config.threshold {
         HookOutput::spam(score).with_tags(tags)
     } else {
