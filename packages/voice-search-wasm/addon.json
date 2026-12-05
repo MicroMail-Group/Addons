@@ -1,9 +1,9 @@
 {
   "id": "official.voice-search",
-  "name": "Offline Voice Actions (WASM)",
+  "name": "Voice Search & Dictation",
   "version": "1.0.4",
   "runtime": "frontend",
-  "description": "Voice search your inbox and dictate emails using speech recognition or embedded local WASM speech model.",
+  "description": "Search your inbox or dictate emails hands-free using your microphone.",
   "permissions": [
     "ui:search_bar",
     "ui:set_search_query",

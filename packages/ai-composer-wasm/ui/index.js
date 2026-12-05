@@ -210,21 +210,6 @@ export default {
         ];
       }
 
-      if (mode === "translate") {
-        const lang = targetLang || "Spanish";
-        return [
-          {
-            role: "system",
-            content:
-              `You translate emails accurately into ${lang}, preserving formatting, greeting, sign-off, and a ${toneDesc} tone. Output only the translated email body.`,
-          },
-          {
-            role: "user",
-            content: `Translate this email into ${lang}:\n\n${prompt}`,
-          },
-        ];
-      }
-
       const isConcise = length === "Concise";
       const replyMatch = prompt.match(
         /^(?:in\s+)?(?:respond|response|reply|answer)(?:\s+(?:to|back to)(?:\s+this)?)?[:\s]+["'“]?(.+?)["'”]?$/i
@@ -327,16 +312,13 @@ export default {
             </button>
           </div>
 
-          <!-- Mode Tabs (Draft / Polish & Grammar / Translate) -->
-          <div class="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800/90" id="smart-mode-tabs">
+          <!-- Mode Tabs (Draft / Polish & Grammar) -->
+          <div class="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800/90" id="smart-mode-tabs">
             <button type="button" data-mode="draft" class="smart-mode-tab px-2 py-1.5 text-xs font-semibold rounded-lg bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs transition-all">
               Draft
             </button>
             <button type="button" data-mode="polish" class="smart-mode-tab px-2 py-1.5 text-xs font-medium rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 transition-all">
               Polish &amp; Grammar
-            </button>
-            <button type="button" data-mode="translate" class="smart-mode-tab px-2 py-1.5 text-xs font-medium rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 transition-all">
-              Translate
             </button>
           </div>
 
@@ -373,25 +355,6 @@ export default {
               placeholder="e.g. Write an email to Sarah thanking her for organizing the demo, and proposing Tuesday at 10 AM to finalize the scope..."
               class="w-full p-3 text-xs bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 placeholder-slate-400 resize-none text-slate-900 dark:text-slate-100 leading-relaxed"
             ></textarea>
-          </div>
-
-          <!-- Target Language (Translate mode only) -->
-          <div id="smart-translate-lang-wrap" style="display: none;">
-            <label for="smart-translate-lang" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-              Target Language
-            </label>
-            <select id="smart-translate-lang" class="w-full px-3 py-1.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500">
-              <option value="Spanish">Spanish</option>
-              <option value="French">French</option>
-              <option value="German">German</option>
-              <option value="Portuguese">Portuguese</option>
-              <option value="Italian">Italian</option>
-              <option value="Japanese">Japanese</option>
-              <option value="Chinese (Simplified)">Chinese (Simplified)</option>
-              <option value="Korean">Korean</option>
-              <option value="Arabic">Arabic</option>
-              <option value="English">English</option>
-            </select>
           </div>
 
           <!-- Provider, Tone & Length Controls -->
@@ -492,8 +455,6 @@ export default {
       const promptInput = overlay.querySelector("#smart-prompt-input");
       const promptLabel = overlay.querySelector("#smart-prompt-label");
       const startersWrap = overlay.querySelector("#smart-quick-starters-wrap");
-      const translateWrap = overlay.querySelector("#smart-translate-lang-wrap");
-      const translateLangSelect = overlay.querySelector("#smart-translate-lang");
       const modeTabs = overlay.querySelectorAll(".smart-mode-tab");
       let currentMode = "draft";
 
@@ -506,7 +467,6 @@ export default {
             : "smart-mode-tab px-2 py-1.5 text-xs font-medium rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 transition-all";
         });
         startersWrap.style.display = mode === "draft" ? "block" : "none";
-        translateWrap.style.display = mode === "translate" ? "block" : "none";
 
         if (mode === "polish") {
           promptLabel.textContent = "Draft to polish & fix grammar";
@@ -518,16 +478,6 @@ export default {
             }
           }
           generateBtn.querySelector("span").textContent = "Polish & Fix Grammar";
-        } else if (mode === "translate") {
-          promptLabel.textContent = "Draft to translate";
-          promptInput.placeholder = "Paste or type the email text to translate...";
-          if (!promptInput.value.trim()) {
-            const composeBox = document.querySelector("textarea[placeholder*='Write'], textarea[placeholder*='message'], textarea");
-            if (composeBox && composeBox.value.trim()) {
-              promptInput.value = composeBox.value.trim();
-            }
-          }
-          generateBtn.querySelector("span").textContent = "Translate Draft";
         } else {
           promptLabel.textContent = "What would you like to write?";
           promptInput.placeholder = "e.g. Write an email to Sarah thanking her for organizing the demo, and proposing Tuesday at 10 AM to finalize the scope...";
@@ -619,8 +569,7 @@ export default {
               prompt,
               tone,
               length,
-              currentMode,
-              translateLangSelect?.value || "Spanish"
+              currentMode
             );
             const maxTokens = { Concise: 120, Standard: 350, Detailed: 700 }[length] || 350;
 

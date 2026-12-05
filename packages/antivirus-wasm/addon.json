@@ -1,9 +1,9 @@
 {
   "id": "official.antivirus",
-  "name": "WASM Anti-Virus & Attachment Policy Gatekeeper",
+  "name": "Antivirus & Attachment Guard",
   "version": "1.1.0",
   "runtime": "backend",
-  "description": "Scans attachments against the community MalwareBazaar SHA-256 database, enforces attachment size/extension policies, and blocks EICAR and double-extension payloads.",
+  "description": "Scans incoming attachments against community malware hashes and blocks risky file types or oversized files.",
   "permissions": [
     "hook:on_inbound_pre_store",
     "fs:read_attachment"

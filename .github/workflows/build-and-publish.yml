@@ -82,16 +82,6 @@ jobs:
           cd ../..
           sha256sum dist-zips/spam-bayes-wasm.zip | awk '{print $1}' > dist-zips/spam-bayes-wasm.zip.sha256
 
-      - name: Build Phishing & Spoof Guard Addon (WASM)
-        run: |
-          cd packages/phishing-guard-wasm
-          cargo build --target wasm32-wasip1 --release
-          WASM_FILE=$(find target/wasm32-wasip1/release -maxdepth 1 -name "*.wasm" | head -n 1)
-          cp "$WASM_FILE" backend.wasm
-          zip -j ../../dist-zips/phishing-guard-wasm.zip addon.json backend.wasm
-          cd ../..
-          sha256sum dist-zips/phishing-guard-wasm.zip | awk '{print $1}' > dist-zips/phishing-guard-wasm.zip.sha256
-
       # 2. Package Frontend/WASM Addons (voice-search-wasm)
       - name: Package Voice Search Addon
         run: |
@@ -107,12 +97,19 @@ jobs:
           cd ../..
           sha256sum dist-zips/tracker-cleaner-wasm.zip | awk '{print $1}' > dist-zips/tracker-cleaner-wasm.zip.sha256
 
-      - name: Package AI Reader Assist Addon
+      - name: Package Email Summarizer Addon
         run: |
           cd packages/ai-reader-assist-wasm
           zip -r ../../dist-zips/ai-reader-assist-wasm.zip addon.json ui/
           cd ../..
           sha256sum dist-zips/ai-reader-assist-wasm.zip | awk '{print $1}' > dist-zips/ai-reader-assist-wasm.zip.sha256
+
+      - name: Package Email Translator Addon
+        run: |
+          cd packages/translator-wasm
+          zip -r ../../dist-zips/translator-wasm.zip addon.json ui/
+          cd ../..
+          sha256sum dist-zips/translator-wasm.zip | awk '{print $1}' > dist-zips/translator-wasm.zip.sha256
 
       # 3. Build & Package AI Composer Addon (Local WASM)
       - name: Build & Package AI Composer Addon (Local WASM)

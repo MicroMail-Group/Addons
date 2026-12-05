@@ -1,0 +1,48 @@
+{
+  "id": "official.translator",
+  "name": "Email Translator",
+  "version": "1.0.0",
+  "runtime": "frontend",
+  "description": "Translate incoming emails right inside the message view or in a side-by-side modal, with one click to switch back to the original.",
+  "permissions": [
+    "ui:message_header_action",
+    "ui:message_banner"
+  ],
+  "frontend": {
+    "entry": "ui/index.js",
+    "slots": [
+      "message_header_action"
+    ],
+    "requires_coop_coep": false
+  },
+  "config_schema": [
+    {
+      "key": "default_language",
+      "type": "select",
+      "options": [
+        "English",
+        "Spanish",
+        "French",
+        "German",
+        "Portuguese",
+        "Italian",
+        "Japanese",
+        "Chinese (Simplified)",
+        "Korean",
+        "Arabic"
+      ],
+      "default": "English",
+      "label": "Default Target Language"
+    },
+    {
+      "key": "display_mode",
+      "type": "select",
+      "options": [
+        "Inline",
+        "Modal"
+      ],
+      "default": "Inline",
+      "label": "Translation Display Mode"
+    }
+  ]
+}

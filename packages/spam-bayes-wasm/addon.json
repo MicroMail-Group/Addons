@@ -1,9 +1,9 @@
 {
   "id": "official.spam-filter",
-  "name": "Heuristic & DNSBL Spam Filter",
-  "version": "1.0.4",
+  "name": "Spam & Phishing Filter",
+  "version": "1.1.0",
   "runtime": "backend",
-  "description": "Scores inbound emails in-container via WebAssembly before inbox delivery.",
+  "description": "Filters spam, spoofed senders, and known phishing links before emails reach your inbox.",
   "permissions": [
     "hook:on_inbound_pre_store",
     "net:dns"
@@ -17,10 +17,28 @@
   },
   "config_schema": [
     {
+      "key": "enable_spam_heuristics",
+      "type": "boolean",
+      "default": true,
+      "label": "Enable Spam Filter"
+    },
+    {
+      "key": "enable_phishing_guard",
+      "type": "boolean",
+      "default": true,
+      "label": "Enable Phishing & Spoof Guard"
+    },
+    {
+      "key": "check_threat_intel",
+      "type": "boolean",
+      "default": true,
+      "label": "Use Community Phishing Feeds"
+    },
+    {
       "key": "threshold",
       "type": "number",
       "default": 0.75,
-      "label": "Spam Quarantine Threshold"
+      "label": "Quarantine Threshold"
     }
   ]
 }

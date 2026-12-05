@@ -1,8 +1,0 @@
-[package]
-name = "phishing-guard-wasm"
-version = "1.0.0"
-edition = "2021"
-
-[dependencies]
-micromail-sdk = { path = "../../sdk/rust/micromail-sdk" }
-serde = { version = "1.0", features = ["derive"] }
