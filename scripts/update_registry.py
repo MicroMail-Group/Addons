@@ -15,8 +15,14 @@ def main():
     if "addons" not in registry_data:
         registry_data["addons"] = []
 
-    # Map existing addons by ID
-    existing = {a["id"]: a for a in registry_data["addons"]}
+    # Preserve only non-official (third-party) entries; official.* entries are
+    # rebuilt strictly from the current packages/ directory so removed/merged
+    # addons never linger as duplicates in registry.json.
+    existing = {
+        a["id"]: a
+        for a in registry_data["addons"]
+        if not str(a.get("id", "")).startswith("official.")
+    }
 
     packages_dir = "packages"
     if not os.path.exists(packages_dir):
